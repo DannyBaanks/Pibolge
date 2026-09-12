@@ -1,0 +1,213 @@
+# Pibolge — interprete de Malbolge Classic escrito en Piton.
+# Traduce la semantica canonica (crazy5, ensure_filled, encrypt table)
+# a Piton: mismas reglas que vm.c / Rustbolge / Cobolge.
+
+importar sys
+
+CIFRADO = "5z]&gqtyfr$(we4{WP)H-Zn,[%\\3dL+Q;>U!pJS72FhOA1CB6v^=I_0/8|jsb9m<.TVac`uY*MK'X~xDl}REokN:#?G\"i@"
+TAM_MEM = 59049
+ULTIMA_POS = 59048
+POW9 = 19683
+MEDIO = 243
+TAM_BLOQUE = 243
+TABLA_LOCURA = [[1, 0, 0], [1, 0, 2], [2, 2, 1]]
+
+TOPE_SALIDA = 65536
+TOPE_ENTRADA = 1000000
+
+
+funcion construir_locura5():
+    tabla = [[0 para _ en rango(MEDIO)] para _ en rango(MEDIO)]
+    para a5 en rango(MEDIO):
+        para b5 en rango(MEDIO):
+            r = 0
+            lugar = 1
+            aa = a5
+            bb = b5
+            para _ en rango(5):
+                r = r + TABLA_LOCURA[bb % 3][aa % 3] * lugar
+                aa = aa // 3
+                bb = bb // 3
+                lugar = lugar * 3
+            tabla[a5][b5] = r
+    devolver tabla
+
+
+LOCURA5 = construir_locura5()
+
+
+funcion locura(a, b):
+    devolver LOCURA5[a % MEDIO][b % MEDIO] + MEDIO * LOCURA5[a // MEDIO][b // MEDIO]
+
+
+funcion rotar(n):
+    devolver POW9 * (n % 3) + n // 3
+
+
+funcion cargar_programa(crudo):
+    celdas = lista()
+    para byte en crudo:
+        si byte en (10, 13, 32, 9):
+            continuar
+        si byte < 33 o byte > 126 o longitud(celdas) >= TAM_MEM:
+            lanzar ValueError("caracter invalido")
+        celdas.append(byte)
+    si longitud(celdas) == 0:
+        lanzar ValueError("programa vacio")
+    devolver celdas
+
+
+funcion mem_get(m, x):
+    si x en m["overlay"]:
+        devolver m["overlay"][x]
+    si x < m["fill_start"]:
+        devolver 0
+    si x >= m["chain_until"]:
+        ensure_filled(m, x)
+    devolver m["chain"][x]
+
+
+funcion mem_set(m, x, valor):
+    m["overlay"][x] = valor
+
+
+funcion ensure_filled(m, x):
+    fin_bloque = (x // TAM_BLOQUE + 1) * TAM_BLOQUE
+    fin_cola = (m["fill_start"] // TAM_BLOQUE + 1) * TAM_BLOQUE
+    si m["chain_until"] == m["fill_start"]:
+        fs = m["fill_start"]
+        p1 = m["overlay"].get(fs - 1, 0)
+        p2 = m["overlay"].get(fs - 2, 0)
+        i = fs
+    sino:
+        i = m["chain_until"]
+        p1 = m["chain"][i - 1]
+        p2 = m["chain"][i - 2]
+    mientras i < fin_bloque y i < TAM_MEM:
+        si i == fin_cola:
+            siguiente = locura(mem_get(m, i - 1), mem_get(m, i - 2))
+        sino_si i == fin_cola + 1:
+            siguiente = locura(p1, mem_get(m, i - 2))
+        sino:
+            siguiente = locura(p1, p2)
+        m["chain"][i] = siguiente
+        p2 = p1
+        p1 = siguiente
+        i = i + 1
+    m["chain_until"] = min(fin_bloque, TAM_MEM)
+
+
+funcion maquina_nueva(celdas):
+    overlay = diccionario()
+    para i en rango(longitud(celdas)):
+        overlay[i] = celdas[i]
+    m = diccionario()
+    m["overlay"] = overlay
+    m["chain"] = [0] * TAM_MEM
+    m["fill_start"] = max(2, longitud(celdas))
+    m["chain_until"] = m["fill_start"]
+    m["a"] = 0
+    m["c"] = 0
+    m["d"] = 0
+    m["pasos"] = 0
+    m["entrada"] = lista()
+    m["entrada_pos"] = 0
+    m["salida"] = lista()
+    m["detenida"] = Falso
+    m["motivo"] = Nada
+    devolver m
+
+
+funcion ejecutar_paso(m):
+    ins = mem_get(m, m["c"])
+    si ins < 33 o ins > 126:
+        m["detenida"] = Verdadero
+        m["motivo"] = "InvalidCell"
+        devolver
+    v = (ins + m["c"]) % 94
+    si v == 4:
+        m["c"] = mem_get(m, m["d"])
+    sino_si v == 5:
+        si longitud(m["salida"]) < TOPE_SALIDA:
+            m["salida"].append(m["a"] % 256)
+    sino_si v == 23:
+        si m["entrada_pos"] >= longitud(m["entrada"]):
+            m["detenida"] = Verdadero
+            m["motivo"] = "Eof"
+            devolver
+        m["a"] = m["entrada"][m["entrada_pos"]]
+        m["entrada_pos"] = m["entrada_pos"] + 1
+    sino_si v == 39:
+        r = rotar(mem_get(m, m["d"]))
+        mem_set(m, m["d"], r)
+        m["a"] = r
+    sino_si v == 40:
+        m["d"] = mem_get(m, m["d"])
+    sino_si v == 62:
+        r = locura(m["a"], mem_get(m, m["d"]))
+        mem_set(m, m["d"], r)
+        m["a"] = r
+    sino_si v == 81:
+        m["detenida"] = Verdadero
+        m["motivo"] = "VInstruction"
+        devolver
+    actual = mem_get(m, m["c"])
+    si 33 <= actual y actual <= 126:
+        mem_set(m, m["c"], ord(CIFRADO[actual - 33]))
+    si m["c"] == ULTIMA_POS:
+        m["c"] = 0
+    sino:
+        m["c"] = m["c"] + 1
+    si m["d"] == ULTIMA_POS:
+        m["d"] = 0
+    sino:
+        m["d"] = m["d"] + 1
+
+
+funcion correr(m, max_pasos):
+    mientras no m["detenida"] y m["pasos"] < max_pasos:
+        m["pasos"] = m["pasos"] + 1
+        ejecutar_paso(m)
+    si no m["detenida"]:
+        m["motivo"] = "StepsExhausted"
+    devolver m["motivo"]
+
+
+funcion main():
+    args = sys.argv
+    si longitud(args) < 2:
+        imprimir("uso: piton pibolge.piton <programa.mal> [max_pasos]")
+        sys.exit(1)
+    ruta = args[1]
+    max_pasos = 100000000
+    si longitud(args) >= 3:
+        max_pasos = entero(args[2])
+        si max_pasos < 1:
+            max_pasos = 100000000
+    intentar:
+        crudo = abrir(ruta, "rb").read()
+    excepto OSError:
+        imprimir("error: no se pudo abrir el programa")
+        sys.exit(2)
+    intentar:
+        celdas = cargar_programa(crudo)
+    excepto ValueError como exc:
+        imprimir("error: " + texto(exc))
+        sys.exit(2)
+    m = maquina_nueva(celdas)
+    motivo = correr(m, max_pasos)
+    salida = bytes(m["salida"])
+    sys.stdout.buffer.write(salida)
+    si longitud(salida) > 0:
+        sys.stdout.buffer.write(b"\n")
+    sys.stdout.flush()
+    estado = "TIMEOUT"
+    si motivo != "StepsExhausted":
+        estado = "HALTED"
+    reporte = "{\"final\":{\"a\":" + texto(m["a"]) + ",\"c\":" + texto(m["c"]) + ",\"d\":" + texto(m["d"]) + "},\"halt_reason\":\"" + motivo + "\",\"output_len\":" + texto(longitud(m["salida"])) + ",\"status\":\"" + estado + "\",\"steps\":" + texto(m["pasos"]) + "}"
+    sys.stderr.write(reporte + "\n")
+    sys.stderr.flush()
+
+
+si __name__ == "__main__":
+    main()

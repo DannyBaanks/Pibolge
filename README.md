@@ -1,0 +1,38 @@
+# Pibolge
+
+Intérprete de Malbolge Classic escrito en [Pitón](https://github.com/DannyBaanks/PITON) —
+el lenguaje de Danny que traduce Python a español. Pibolge es el miembro "vive
+dentro de tu propio lenguaje" de la familia -bolge.
+
+## Ejecutar
+
+Requiere el intérprete Pitón (`pip install -e .` en el repo PITON):
+
+```powershell
+piton ejecutar pibolge.piton fixture.mal
+```
+
+o directo con Python:
+
+```powershell
+py -m piton.cli ejecutar pibolge.piton fixture.mal
+```
+
+## Gate verificado
+
+`fixture.mal` (hello_classic canónico):
+
+```text
+stdout hex: 48 65 6c 6c 6f 2c 20 77 6f 72 6c 64 2e 0a
+stderr:     {"final":{"a":19758,"c":85,"d":63},"halt_reason":"VInstruction","output_len":13,"status":"HALTED","steps":48}
+```
+
+Byte-exact vs Rustbolge, Swiftbolge, Javolge, Cobolge, Wasmbolge y
+Fortranbolge.
+
+## Notas de Pitón
+
+- Los métodos de objetos nativos (`bytes`, `dict`, `list`, archivos) usan sus
+  nombres Python en inglés: `read`, `write`, `append`, `get`.
+- `min` y `max` no tienen alias Pitón: `rango` sí pero `maximo` no.
+- El CLI `piton ejecutar` pasa `sys.argv` incluyendo el script como `[0]`.
