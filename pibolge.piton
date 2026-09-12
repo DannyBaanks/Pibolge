@@ -194,7 +194,12 @@ funcion main():
     excepto ValueError como exc:
         imprimir("error: " + texto(exc))
         sys.exit(2)
+    intentar:
+        entrada_bytes = sys.stdin.buffer.read()
+    excepto OSError:
+        entrada_bytes = b""
     m = maquina_nueva(celdas)
+    m["entrada"] = list(entrada_bytes)
     motivo = correr(m, max_pasos)
     salida = bytes(m["salida"])
     sys.stdout.buffer.write(salida)
