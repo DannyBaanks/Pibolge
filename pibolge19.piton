@@ -1,0 +1,158 @@
+# Pibolge Unshackled 3^19 runtime, written in Piton.
+# Memory is materialized only through the current page; the infinite tail is
+# represented by its six-cell period and writes are kept in an overlay.
+
+importar sys
+importar json
+
+FIN = 1162261467
+TERCIO = 387420489
+PAGINA = 65536
+TOPE_ESTEPS_DEF = 10000000
+U32M = 4294967295
+
+CIFRADO94 = "5z]&gqtyfr$(we4{WP)H-Zn,[%\\3dL+Q;>U!pJS72FhOA1CB6v^=I_0/8|jsb9m<.TVac`uY*MK'X~xDl}REokN:#?G\"i@"
+XLAT = "SOMEBODY MAKE ME FEEL ALIVE[hj9>," + CIFRADO94 + "AND SHATTER ME"
+
+CRAZY_TBL = [[1, 0, 0], [1, 0, 2], [2, 2, 1]]
+CRZ2 = [
+    4, 3, 3, 1, 0, 0, 1, 0, 0, 9, 9, 9, 9, 9, 9, 9,
+    4, 3, 5, 1, 0, 2, 1, 0, 2, 9, 9, 9, 9, 9, 9, 9,
+    5, 5, 4, 2, 2, 1, 2, 2, 1, 9, 9, 9, 9, 9, 9, 9,
+    4, 3, 3, 1, 0, 0, 7, 6, 6, 9, 9, 9, 9, 9, 9, 9,
+    4, 3, 5, 1, 0, 2, 7, 6, 8, 9, 9, 9, 9, 9, 9, 9,
+    5, 5, 4, 2, 2, 1, 8, 8, 7, 9, 9, 9, 9, 9, 9, 9,
+    7, 6, 6, 7, 6, 6, 4, 3, 3, 9, 9, 9, 9, 9, 9, 9,
+    7, 6, 8, 7, 6, 8, 4, 3, 5, 9, 9, 9, 9, 9, 9, 9,
+    8, 8, 7, 8, 8, 7, 5, 5, 4, 9, 9, 9, 9, 9, 9, 9,
+]
+
+
+funcion mcrz(a0, d0):
+    r = 0
+    k = 1
+    a = a0
+    d = d0
+    para _ en rango(9):
+        r = (r + k * CRZ2[(a % 9) + 16 * (d % 9)]) & U32M
+        a = a // 9
+        d = d // 9
+        k = k * 9
+    devolver (r + k * CRAZY_TBL[d % 3][a % 3]) & U32M
+
+
+funcion mrot(x):
+    b = x % TERCIO
+    m = b % 3
+    devolver ((b // 3) + m * (TERCIO // 3) + (x - b)) & U32M
+
+
+funcion beyond_val(m, i):
+    si i < m["zona_inicio"]:
+        devolver m["zona"][i - m["n"]]
+    pbase = i - (i % PAGINA)
+    fase = ((pbase % TERCIO) + (i - pbase)) % 6
+    devolver m["pat"][fase]
+
+
+funcion mem_get(m, i):
+    si i < m["n"]:
+        devolver m["img"][i]
+    si i en m["overlay"]:
+        devolver m["overlay"][i]
+    devolver beyond_val(m, i)
+
+
+funcion mem_set(m, i, valor):
+    si i < m["n"]:
+        m["img"][i] = valor
+    sino:
+        m["overlay"][i] = valor
+
+
+funcion maquina_nueva(imagen):
+    img = lista(imagen)
+    n = longitud(img)
+    zona_inicio = ((n + PAGINA - 1) // PAGINA) * PAGINA
+    p2 = img[n - 2] si n >= 2 sino 0
+    p1 = img[n - 1] si n >= 1 sino 0
+    zona = lista()
+    mientras n + longitud(zona) < zona_inicio:
+        siguiente = mcrz(p1, p2)
+        zona.append(siguiente)
+        p2 = p1
+        p1 = siguiente
+    pat = lista()
+    para _ en rango(6):
+        siguiente = mcrz(p1, p2)
+        pat.append(siguiente)
+        p2 = p1
+        p1 = siguiente
+    a1 = 94 - ((FIN - 1) // 6 - 29524) % 94
+    a2 = 94 - ((FIN - 1) // 3 - 59048) % 94
+    devolver {"img": img, "n": n, "overlay": diccionario(),
+        "zona_inicio": zona_inicio, "zona": zona, "pat": pat,
+        "offs": [0, (a1 - TERCIO) % 94 + 94,
+                 a2 - (2 * TERCIO) % 94 + 94],
+        "a": 0, "c": 0, "d": 0, "pasos": 0,
+        "detenida": Falso, "motivo": Nada}
+
+
+funcion ejecutar_paso(m):
+    c = m["c"]
+    idx = (c + mem_get(m, c) + m["offs"][c // TERCIO]) % 94
+    si idx == 4:
+        m["c"] = mem_get(m, m["d"]) % FIN
+    sino_si idx == 5:
+        sys.stdout.buffer.write(bytes([m["a"] & 255]))
+    sino_si idx == 23:
+        b = sys.stdin.buffer.read(1)
+        m["a"] = b[0] si b sino (FIN - 1) & U32M
+    sino_si idx == 39:
+        r = mrot(mem_get(m, m["d"]))
+        mem_set(m, m["d"], r)
+        m["a"] = r
+    sino_si idx == 40:
+        m["d"] = mem_get(m, m["d"]) % FIN
+    sino_si idx == 62:
+        r = mcrz(m["a"], mem_get(m, m["d"]))
+        mem_set(m, m["d"], r)
+        m["a"] = r
+    sino_si idx == 81:
+        m["detenida"] = Verdadero
+        m["motivo"] = "VInstruction"
+        devolver
+    valor = mem_get(m, c)
+    si valor < longitud(XLAT):
+        mem_set(m, c, ord(XLAT[valor]))
+    m["c"] = (m["c"] + 1) % FIN
+    m["d"] = (m["d"] + 1) % FIN
+    m["pasos"] = m["pasos"] + 1
+
+
+funcion main():
+    si longitud(sys.argv) < 2:
+        imprimir("uso: piton ejecutar pibolge19.piton <imagen.mb> [max_pasos]")
+        sys.exit(1)
+    max_pasos = TOPE_ESTEPS_DEF
+    si longitud(sys.argv) >= 3:
+        max_pasos = entero(sys.argv[2])
+        si max_pasos < 1: max_pasos = TOPE_ESTEPS_DEF
+    intentar:
+        imagen = abrir(sys.argv[1], "rb").read()
+    excepto OSError:
+        imprimir("error: no se pudo abrir " + sys.argv[1])
+        sys.exit(2)
+    m = maquina_nueva(imagen)
+    mientras no m["detenida"] y m["pasos"] < max_pasos:
+        ejecutar_paso(m)
+    si no m["detenida"]: m["motivo"] = "StepsExhausted"
+    sys.stdout.flush()
+    estado = "HALTED" si m["detenida"] sino "TIMEOUT"
+    reporte = {"final": {"a": m["a"], "c": m["c"], "d": m["d"]},
+        "halt_reason": m["motivo"], "status": estado, "steps": m["pasos"]}
+    sys.stderr.write(json.dumps(reporte, separators=(",", ":")) + "\n")
+    sys.stderr.flush()
+
+
+si __name__ == "__main__": main()

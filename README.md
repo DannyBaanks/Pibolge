@@ -30,6 +30,12 @@ stderr:     {"final":{"a":19758,"c":85,"d":63},"halt_reason":"VInstruction","out
 Byte-exact vs Rustbolge, Swiftbolge, Javolge, Cobolge, Wasmbolge y
 Fortranbolge.
 
+## Unshackled 3^19
+
+`pibolge19.piton` is the complete Unshackled 3^19 runtime: lazy memory,
+base-9 crazy, third rotation, region offsets, XLAT encryption, and EOF
+`END-1`. The Classic runtime above remains unchanged.
+
 ## Notas de Pitón
 
 - Los métodos de objetos nativos (`bytes`, `dict`, `list`, archivos) usan sus
