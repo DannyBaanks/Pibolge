@@ -1,8 +1,12 @@
-# Pibolge
+# Pibolge v2.0 — Intérprete Malbolge Classic & Unshackled en Pitón
 
-Intérprete de Malbolge Classic escrito en [Pitón](https://github.com/DannyBaanks/PITON) —
+[![Version](https://img.shields.io/badge/version-2.0-blue.svg)](https://github.com/DannyBaanks/Pibolge)
+[![Pitón](https://img.shields.io/badge/lenguaje-Pitón-yellow.svg)](https://github.com/DannyBaanks/PITON)
+[![Gate](https://img.shields.io/badge/gate-48%20steps%20PASS-brightgreen.svg)]()
+
+Intérprete de Malbolge Classic y Unshackled (3^19) escrito en [Pitón](https://github.com/DannyBaanks/PITON) —
 el lenguaje de Danny que traduce Python a español. Pibolge es el miembro "vive
-dentro de tu propio lenguaje" de la familia -bolge.
+dentro de tu propio lenguaje" de la familia -bolge y forma parte de la **Flota de Consenso Multi-Oráculo v2.0**.
 
 ## Ejecutar
 
